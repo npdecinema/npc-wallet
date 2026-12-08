@@ -78,9 +78,20 @@ router.get('/v1/passes/:passTypeId/:serialNumber', verifyPassAuth, async (req, r
     if (!member) return res.status(404).end();
     if (authToken(member) !== req._appleToken) return res.status(401).end();
 
+    const lastModified = new Date(member.updated_at);
+
+    const ifModifiedSince = req.headers['if-modified-since'];
+    if (ifModifiedSince) {
+      const since = new Date(ifModifiedSince);
+      // Comparação por segundo inteiro — o header HTTP não carrega milissegundos
+      if (Math.floor(lastModified.getTime() / 1000) <= Math.floor(since.getTime() / 1000)) {
+        return res.status(304).end();
+      }
+    }
+
     const buffer = await buildPassBuffer(member);
     res.setHeader('Content-Type', 'application/vnd.apple.pkpass');
-    res.setHeader('Last-Modified', new Date().toUTCString());
+    res.setHeader('Last-Modified', lastModified.toUTCString());
     res.send(buffer);
   } catch (err) {
     console.error('Apple get pass error:', err.message);

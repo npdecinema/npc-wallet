@@ -112,13 +112,15 @@ async function getMemberByCode(memberCode) {
   return rows[0] || null;
 }
 
-// Atualiza name/email/plan de um membro já existente, sem mexer em status/valid_until.
-// Usado pelo refresh periodico (ver refreshMemberProfiles em syncService.js).
-async function updateMemberProfile(circleId, { name, email, plan }) {
+// Atualiza name/email de um membro já existente, sem mexer em status/valid_until/plan.
+// Usado pelo refresh semanal (ver refreshMemberProfiles em syncService.js).
+// Não toca em "plan" porque circle.js não retorna esse campo — sobrescrever
+// com um valor ausente apagaria o plano real salvo anteriormente.
+async function updateMemberProfile(circleId, { name, email }) {
   const { rows } = await pool.query(
-    `UPDATE members SET name=$1, email=$2, plan=$3, updated_at=NOW()
-     WHERE circle_id=$4 RETURNING *`,
-    [name, email, plan || 'Membro', circleId]
+    `UPDATE members SET name=$1, email=$2, updated_at=NOW()
+     WHERE circle_id=$3 RETURNING *`,
+    [name, email, circleId]
   );
   return rows[0] || null;
 }

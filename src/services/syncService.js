@@ -3,6 +3,7 @@ const { createMember, cancelMember, getActiveCircleIds, expireRenewals, updateMe
 const { createPass, deactivatePass } = require('./googleWallet');
 const { createOrUpdatePkpass } = require('./appleWallet');
 const { pool } = require('../db');
+// const { sendCarteirinhaEmail } = require('./email');
 
 async function syncSubscribers() {
   const circleIdsNoGrupo = (await listSubscriberIds()).map(String);
@@ -19,6 +20,7 @@ async function syncSubscribers() {
     await createOrUpdatePkpass(member).catch(err =>
       console.error('[apple] falha ao criar pass:', err.message)
     );
+    // await sendCarteirinhaEmail(member).catch(e => console.error('[email] falha:', e.message));
     criados.push(member.member_code);
   }
 
@@ -47,11 +49,11 @@ async function syncSubscribers() {
   return { criados, expirados, total_grupo: circleIdsNoGrupo.length };
 }
 
-// Roda periodicamente (ver cron em index.js). Atualiza name/email/plan
+// Roda semanalmente (ver cron separado em index.js). Atualiza name/email
 // de todo membro já ativo, comparando com o Circle. Custa 1 chamada de API
 // por membro ativo ao Circle (sem endpoint de lote). Só chama os wallets
-// (Google/Apple) para quem teve name ou plan de fato alterado — evita
-// reenviar push e reescrever pass pra quem não mudou nada.
+// (Google/Apple) para quem teve name de fato alterado — evita reenviar
+// push e reescrever pass pra quem não mudou nada.
 async function refreshMemberProfiles() {
   const ativosNoBanco = await getActiveCircleIds();
   let atualizados = 0;
@@ -62,7 +64,7 @@ async function refreshMemberProfiles() {
       const antes = await getMemberByCircleId(circleId);
       const det = await getMemberDetails(circleId);
 
-      const mudou = det.name !== antes.name || det.plan !== antes.plan;
+      const mudou = det.name !== antes.name;
 
       const member = await updateMemberProfile(circleId, det);
       atualizados++;
